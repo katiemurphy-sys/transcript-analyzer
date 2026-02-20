@@ -23,9 +23,7 @@ ${JSON.stringify(stats, null, 2)}
 
 ## ALL CONVERSATION SUMMARIES (${summaries.length} total)
 
-\`\`\`json
-${JSON.stringify(summaries, null, 2)}
-\`\`\`
+${summaries.map((s, i) => `${i + 1}. ${s}`).join('\n')}
 
 ## SAMPLE FULL TRANSCRIPTS (${samples.length} representative conversations)
 

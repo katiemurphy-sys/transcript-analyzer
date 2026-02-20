@@ -1,29 +1,36 @@
 /**
  * Select a diverse sample of transcripts for Claude to analyze qualitatively.
  * Runs client-side to avoid sending the full dataset to the server.
+ * Keeps total payload under ~150K tokens for Claude's context window.
  * @param {Array<Object>} records
  * @returns {{ summaries: Array<Object>, samples: Array<Object> }}
  */
 export function prepareForClaude(records) {
+	// Send all summaries but compact them into single strings to reduce token overhead
 	const summaries = records
 		.filter(r => (r.conversation_summary || '').trim())
-		.map(r => ({
-			classification: r.classification || '',
-			summary: r.conversation_summary,
-			company: r.lead_companyName || '',
-		}));
+		.map(r => {
+			const parts = [r.conversation_summary.trim()];
+			if (r.classification) parts.push(`[${r.classification}]`);
+			if (r.lead_companyName) parts.push(`[${r.lead_companyName}]`);
+			return parts.join(' ');
+		});
 
 	const selected = new Set();
 	const samples = [];
+	const MAX_SAMPLES = 30;
+	const MAX_TRANSCRIPT_CHARS = 3000; // Truncate long transcripts
 
 	function add(record) {
 		const id = record.session_id || JSON.stringify(record).slice(0, 100);
 		if (selected.has(id)) return;
+		if (samples.length >= MAX_SAMPLES) return;
 		selected.add(id);
+		const transcript = (record.transcript || '').slice(0, MAX_TRANSCRIPT_CHARS);
 		samples.push({
 			classification: record.classification || '',
 			summary: record.conversation_summary || '',
-			transcript: record.transcript || '',
+			transcript,
 			company: record.lead_companyName || '',
 		});
 	}
@@ -32,41 +39,41 @@ export function prepareForClaude(records) {
 		(b.transcript || '').length - (a.transcript || '').length
 	);
 
-	// 10 qualified leads with longest transcripts
-	byLength.filter(r => r.classification === 'Qualified').slice(0, 10).forEach(add);
+	// 6 qualified leads with longest transcripts
+	byLength.filter(r => r.classification === 'Qualified').slice(0, 6).forEach(add);
 
-	// 10 "no outcome" sessions (longest)
-	byLength.filter(r => r.classification === 'No outcome').slice(0, 10).forEach(add);
+	// 5 "no outcome" sessions (longest)
+	byLength.filter(r => r.classification === 'No outcome').slice(0, 5).forEach(add);
 
-	// 5 with negative sentiment
+	// 3 with negative sentiment
 	records.filter(r => {
 		const s = (r.conversation_summary || '').toLowerCase();
 		return /frustrat|disappoint|dissatisf|confus|annoy|unhappy/.test(s);
-	}).slice(0, 5).forEach(add);
+	}).slice(0, 3).forEach(add);
 
-	// 5 mentioning competitors
+	// 3 mentioning competitors
 	records.filter(r => {
 		const t = (r.transcript || '').toLowerCase();
 		return /knime|dataiku|informatica|talend/.test(t);
-	}).slice(0, 5).forEach(add);
+	}).slice(0, 3).forEach(add);
 
-	// 5 about pricing
+	// 3 about pricing
 	records.filter(r => {
 		const s = (r.conversation_summary || '').toLowerCase();
 		return s.includes('pric') || s.includes('cost');
-	}).slice(0, 5).forEach(add);
+	}).slice(0, 3).forEach(add);
 
-	// 5 unqualified
-	records.filter(r => r.classification === 'Unqualified').slice(0, 5).forEach(add);
+	// 3 unqualified
+	records.filter(r => r.classification === 'Unqualified').slice(0, 3).forEach(add);
 
-	// Fill remaining up to 50 with random picks
+	// Fill remaining up to MAX_SAMPLES with random picks
 	const remaining = records.filter(r => {
 		const id = r.session_id || JSON.stringify(r).slice(0, 100);
 		return !selected.has(id);
 	});
 	const shuffled = remaining.sort(() => Math.random() - 0.5);
 	for (const r of shuffled) {
-		if (samples.length >= 50) break;
+		if (samples.length >= MAX_SAMPLES) break;
 		add(r);
 	}
 
