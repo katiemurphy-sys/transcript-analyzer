@@ -1,94 +1,16 @@
 /**
  * Builds the Claude API prompt for qualitative analysis.
- * Sends computed stats + conversation summaries + sample transcripts.
+ * Receives pre-computed stats, summaries, and sampled transcripts.
  */
 
 /**
- * Select a diverse sample of transcripts for Claude to analyze qualitatively.
- * @param {Array<Object>} records
- * @returns {Array<Object>} sampled records (up to ~50)
- */
-function sampleTranscripts(records) {
-	const selected = new Set();
-	const result = [];
-
-	function add(record) {
-		if (selected.has(record.session_id || record)) return;
-		selected.add(record.session_id || record);
-		result.push({
-			classification: record.classification || '',
-			summary: record.conversation_summary || '',
-			transcript: record.transcript || '',
-			company: record.lead_companyName || '',
-		});
-	}
-
-	// Sort by transcript length descending for "longest" picks
-	const byLength = [...records].sort((a, b) =>
-		(b.transcript || '').length - (a.transcript || '').length
-	);
-
-	// 10 qualified leads with longest transcripts
-	const qualified = byLength.filter(r => r.classification === 'Qualified');
-	qualified.slice(0, 10).forEach(add);
-
-	// 10 "no outcome" sessions (longest)
-	const noOutcome = byLength.filter(r => r.classification === 'No outcome');
-	noOutcome.slice(0, 10).forEach(add);
-
-	// 5 with negative sentiment
-	const negative = records.filter(r => {
-		const s = (r.conversation_summary || '').toLowerCase();
-		return /frustrat|disappoint|dissatisf|confus|annoy|unhappy/.test(s);
-	});
-	negative.slice(0, 5).forEach(add);
-
-	// 5 mentioning competitors
-	const withCompetitors = records.filter(r => {
-		const t = (r.transcript || '').toLowerCase();
-		return /knime|dataiku|informatica|talend/.test(t);
-	});
-	withCompetitors.slice(0, 5).forEach(add);
-
-	// 5 about pricing
-	const pricing = records.filter(r => {
-		const s = (r.conversation_summary || '').toLowerCase();
-		return s.includes('pric') || s.includes('cost');
-	});
-	pricing.slice(0, 5).forEach(add);
-
-	// 5 unqualified
-	const unqualified = records.filter(r => r.classification === 'Unqualified');
-	unqualified.slice(0, 5).forEach(add);
-
-	// Fill remaining up to 50 with random picks
-	const remaining = records.filter(r => !selected.has(r.session_id || r));
-	const shuffled = remaining.sort(() => Math.random() - 0.5);
-	for (const r of shuffled) {
-		if (result.length >= 50) break;
-		add(r);
-	}
-
-	return result;
-}
-
-/**
- * Build the messages array for the Claude API call.
+ * Build the messages for the Claude API call.
  * @param {Object} stats - output from computeStats()
- * @param {Array<Object>} records - full dataset
+ * @param {Array<Object>} summaries - conversation summaries
+ * @param {Array<Object>} samples - sampled full transcripts
  * @returns {{ system: string, userMessage: string }}
  */
-export function buildPrompt(stats, records) {
-	const summaries = records
-		.filter(r => (r.conversation_summary || '').trim())
-		.map(r => ({
-			classification: r.classification || '',
-			summary: r.conversation_summary,
-			company: r.lead_companyName || '',
-		}));
-
-	const samples = sampleTranscripts(records);
-
+export function buildPrompt(stats, summaries, samples) {
 	const system = `You are an expert conversation analyst. You analyze chatbot conversation transcripts and produce structured, actionable insights. Be precise, not verbose. Every insight must be grounded in the data provided. Do not invent quotes or attribute statements incorrectly.`;
 
 	const userMessage = `Analyze this dataset of AI chatbot conversation transcripts. I've already computed quantitative stats — your job is to provide qualitative analysis: pain points, sentiment, key quotes, ideas, and a synthesis.

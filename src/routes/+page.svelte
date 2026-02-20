@@ -3,6 +3,8 @@
 	import MetricsCards from '$lib/components/MetricsCards.svelte';
 	import DataTable from '$lib/components/DataTable.svelte';
 	import InsightSection from '$lib/components/InsightSection.svelte';
+	import { computeStats } from '$lib/stats.js';
+	import { prepareForClaude } from '$lib/sample.js';
 
 	let state = $state('upload'); // 'upload' | 'analyzing' | 'results' | 'error'
 	let progress = $state('');
@@ -25,29 +27,26 @@
 	async function handleData(records, name) {
 		fileName = name;
 		state = 'analyzing';
-		progress = 'Sending data to server...';
 		startTimer();
 
 		try {
+			// Step 1: Compute stats client-side
 			progress = `Computing stats on ${records.length.toLocaleString()} records...`;
+			await new Promise(r => setTimeout(r, 0)); // let UI update
+			const computed = computeStats(records);
+			stats = computed;
 
-			// Strip to only the fields the stats engine + Claude prompt need
-			const slim = records.map(r => ({
-				transcript: r.transcript || '',
-				conversation_summary: r.conversation_summary || '',
-				classification: r.classification || '',
-				created_at: r.created_at || '',
-				lead_firstName: r.lead_firstName || '',
-				lead_lastName: r.lead_lastName || '',
-				lead_email: r.lead_email || '',
-				lead_companyName: r.lead_companyName || '',
-				session_id: r.session_id || '',
-			}));
+			// Step 2: Sample transcripts client-side (keeps payload small)
+			progress = 'Preparing data for AI analysis...';
+			await new Promise(r => setTimeout(r, 0));
+			const { summaries, samples } = prepareForClaude(records);
 
+			// Step 3: Send only stats + summaries + samples to server for Claude call
+			progress = 'Analyzing with Claude...';
 			const response = await fetch('/api/analyze', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify(slim),
+				body: JSON.stringify({ stats: computed, summaries, samples }),
 			});
 
 			if (!response.ok) {
@@ -55,11 +54,9 @@
 				throw new Error(err.error || `Server error: ${response.status}`);
 			}
 
-			progress = 'Analyzing with Claude...';
 			const result = await response.json();
 			stopTimer();
 
-			stats = result.stats;
 			insights = result.insights;
 			state = 'results';
 		} catch (err) {
