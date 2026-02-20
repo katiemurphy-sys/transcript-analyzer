@@ -27,11 +27,6 @@
 		<div class="card-label">Demos Shown</div>
 		<div class="card-detail">{funnel.demosShown.toLocaleString()} sessions</div>
 	</div>
-	<div class="card">
-		<div class="card-value">{funnel.bounceRate}%</div>
-		<div class="card-label">Bounce Rate</div>
-		<div class="card-detail">{funnel.bounceNoUserMessage.toLocaleString()} bounced</div>
-	</div>
 </div>
 
 <style>
