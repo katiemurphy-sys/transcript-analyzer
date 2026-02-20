@@ -31,10 +31,23 @@
 		try {
 			progress = `Computing stats on ${records.length.toLocaleString()} records...`;
 
+			// Strip to only the fields the stats engine + Claude prompt need
+			const slim = records.map(r => ({
+				transcript: r.transcript || '',
+				conversation_summary: r.conversation_summary || '',
+				classification: r.classification || '',
+				created_at: r.created_at || '',
+				lead_firstName: r.lead_firstName || '',
+				lead_lastName: r.lead_lastName || '',
+				lead_email: r.lead_email || '',
+				lead_companyName: r.lead_companyName || '',
+				session_id: r.session_id || '',
+			}));
+
 			const response = await fetch('/api/analyze', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify(records),
+				body: JSON.stringify(slim),
 			});
 
 			if (!response.ok) {
