@@ -56,15 +56,12 @@ A markdown table with columns: #, Finding, Evidence, Importance (High/Medium/Low
 ### 6. Sentiment & Dynamics
 2-4 sentences on overall tone, what drives positive vs. negative sentiment, and patterns in high-engagement conversations.
 
-### 7. Key Quotes
-Use blockquote format. Include speaker context. Pick 6-10 of the most revealing quotes — aim for a mix of positive and critical voices. Use EXACT words from the transcripts — do not paraphrase.
-
-### 8. Recommendations
+### 7. Recommendations
 3-5 specific, actionable recommendations. For each, indicate whether it's about amplifying what's working or addressing a gap.
 
 IMPORTANT: Use the pre-computed stats for all numbers. Do not guess or estimate counts — reference the exact figures from the stats JSON.
 
-After all 8 sections, output this machine-readable block so the UI can render a themes table. Use the exact format — no extra text before or after the block:
+After all 7 sections, output this machine-readable block so the UI can render a themes table. Use the exact format — no extra text before or after the block:
 
 \`\`\`json-themes
 [

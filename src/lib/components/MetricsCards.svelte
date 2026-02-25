@@ -17,16 +17,6 @@
 		<div class="card-label">Qualified Leads</div>
 		<div class="card-detail">{funnel.qualified.toLocaleString()} sessions</div>
 	</div>
-	<div class="card">
-		<div class="card-value">{funnel.emailCaptureRate}%</div>
-		<div class="card-label">Email Capture</div>
-		<div class="card-detail">{funnel.emailCaptured.toLocaleString()} captured</div>
-	</div>
-	<div class="card">
-		<div class="card-value">{funnel.demoRate}%</div>
-		<div class="card-label">Demos Shown</div>
-		<div class="card-detail">{funnel.demosShown.toLocaleString()} sessions</div>
-	</div>
 </div>
 
 <style>
