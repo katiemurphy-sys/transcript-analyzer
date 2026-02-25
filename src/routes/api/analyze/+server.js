@@ -32,12 +32,26 @@ export async function POST({ request }) {
 			messages: [{ role: 'user', content: userMessage }],
 		});
 
-		const insights = response.content
+		const fullText = response.content
 			.filter(block => block.type === 'text')
 			.map(block => block.text)
 			.join('\n\n');
 
-		return json({ insights });
+		// Extract structured themes JSON block
+		const themesMatch = fullText.match(/```json-themes\n([\s\S]*?)\n```/);
+		let themes = [];
+		if (themesMatch) {
+			try {
+				themes = JSON.parse(themesMatch[1]);
+			} catch {
+				// Leave themes empty if parsing fails
+			}
+		}
+
+		// Remove the themes block from the markdown insights
+		const insights = fullText.replace(/```json-themes[\s\S]*?```/, '').trim();
+
+		return json({ insights, themes });
 	} catch (err) {
 		console.error('Claude API error:', err);
 		const message = err?.message || 'Unknown error calling Claude API';

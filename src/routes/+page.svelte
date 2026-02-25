@@ -12,6 +12,7 @@
 	let fileName = $state('');
 	let stats = $state(null);
 	let insights = $state('');
+	let themes = $state([]);
 	let elapsed = $state(0);
 	let timer = null;
 
@@ -58,6 +59,7 @@
 			stopTimer();
 
 			insights = result.insights;
+			themes = result.themes || [];
 			state = 'results';
 		} catch (err) {
 			stopTimer();
@@ -70,6 +72,7 @@
 		state = 'upload';
 		stats = null;
 		insights = '';
+		themes = [];
 		errorMessage = '';
 		fileName = '';
 		elapsed = 0;
@@ -124,21 +127,44 @@
 				<MetricsCards funnel={stats.funnel} />
 			</section>
 
+			<!-- Engagement Metrics -->
+			<section>
+				<h2>Engagement Metrics</h2>
+				<div class="engagement-cards">
+					<div class="engagement-card">
+						<span class="engagement-value">{stats.funnel.emailCaptured.toLocaleString()}</span>
+						<span class="engagement-label">Emails Shared</span>
+						<span class="engagement-rate">{stats.funnel.emailCaptureRate}% of sessions</span>
+					</div>
+					<div class="engagement-card">
+						<span class="engagement-value">{stats.funnel.meetingMentioned.toLocaleString()}</span>
+						<span class="engagement-label">Meetings Booked</span>
+						<span class="engagement-rate">{stats.funnel.totalSessions > 0 ? (stats.funnel.meetingMentioned / stats.funnel.totalSessions * 100).toFixed(1) : '0'}% of sessions</span>
+					</div>
+					<div class="engagement-card">
+						<span class="engagement-value">{stats.funnel.demosShown.toLocaleString()}</span>
+						<span class="engagement-label">Demos Shown</span>
+						<span class="engagement-rate">{stats.funnel.demoRate}% of sessions</span>
+					</div>
+				</div>
+			</section>
+
 			<!-- Claude Insights -->
 			<section class="insights-section">
 				<h2>AI Analysis</h2>
 				<InsightSection content={insights} />
 			</section>
 
-			<!-- Topics -->
-			<section>
-				<h2>Top Topics</h2>
-				<DataTable
-					headers={['Topic', 'Sessions']}
-					rows={stats.topics.filter(t => t.count > 0).map(t => [t.name, t.count])}
-					maxRows={10}
-				/>
-			</section>
+			<!-- Recurring Topic Themes -->
+			{#if themes.length > 0}
+				<section>
+					<h2>Recurring Topic Themes</h2>
+					<DataTable
+						headers={['Theme', 'Conversations']}
+						rows={themes.map(t => [t.theme, t.conversations])}
+					/>
+				</section>
+			{/if}
 
 			<!-- Competitors -->
 			{#if stats.competitors.length > 0}
@@ -159,17 +185,6 @@
 					rows={stats.classifications.map(c => [c.name, c.count])}
 				/>
 			</section>
-
-			<!-- Qualified Lead Topics -->
-			{#if stats.qualifiedTopics.length > 0}
-				<section>
-					<h2>Qualified Lead Topics</h2>
-					<DataTable
-						headers={['Topic', 'Count']}
-						rows={stats.qualifiedTopics.map(q => [q.name, q.count])}
-					/>
-				</section>
-			{/if}
 
 			<!-- Daily Volume -->
 			{#if stats.dailyVolume.length > 0}
@@ -252,8 +267,7 @@
 						['Non-English sessions', stats.nonEnglishSessions],
 						['Internal employee sessions', stats.internalSessions],
 						['Names captured', stats.funnel.nameCaptured],
-						['Meetings mentioned', stats.funnel.meetingMentioned],
-					]}
+						]}
 				/>
 			</section>
 		</div>
@@ -456,5 +470,43 @@
 		font-size: 12px;
 		color: #666;
 		margin-top: 4px;
+	}
+
+	.engagement-cards {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+		gap: 16px;
+	}
+
+	.engagement-card {
+		background: white;
+		border-radius: 10px;
+		padding: 20px;
+		box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+		text-align: center;
+		border-top: 3px solid #4f46e5;
+	}
+
+	.engagement-value {
+		display: block;
+		font-size: 32px;
+		font-weight: 700;
+		color: #1e1e2e;
+		font-family: 'SF Mono', 'Menlo', monospace;
+	}
+
+	.engagement-label {
+		display: block;
+		font-size: 14px;
+		font-weight: 600;
+		color: #444;
+		margin-top: 6px;
+	}
+
+	.engagement-rate {
+		display: block;
+		font-size: 12px;
+		color: #888;
+		margin-top: 2px;
 	}
 </style>

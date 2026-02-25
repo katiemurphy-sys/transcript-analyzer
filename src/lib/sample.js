@@ -5,6 +5,9 @@
  * @param {Array<Object>} records
  * @returns {{ summaries: Array<Object>, samples: Array<Object> }}
  */
+
+import { MEETING_PATTERNS } from './constants.js';
+
 export function prepareForClaude(records) {
 	// Send all summaries but compact them into single strings to reduce token overhead
 	const summaries = records
@@ -19,7 +22,7 @@ export function prepareForClaude(records) {
 	const selected = new Set();
 	const samples = [];
 	const MAX_SAMPLES = 30;
-	const MAX_TRANSCRIPT_CHARS = 3000; // Truncate long transcripts
+	const MAX_TRANSCRIPT_CHARS = 3000;
 
 	function add(record) {
 		const id = record.session_id || JSON.stringify(record).slice(0, 100);
@@ -39,11 +42,22 @@ export function prepareForClaude(records) {
 		(b.transcript || '').length - (a.transcript || '').length
 	);
 
-	// 6 qualified leads with longest transcripts
-	byLength.filter(r => r.classification === 'Qualified').slice(0, 6).forEach(add);
+	// 5 qualified leads with longest transcripts
+	byLength.filter(r => r.classification === 'Qualified').slice(0, 5).forEach(add);
 
-	// 5 "no outcome" sessions (longest)
-	byLength.filter(r => r.classification === 'No outcome').slice(0, 5).forEach(add);
+	// 3 high-engagement positive sessions: qualified + email captured
+	records.filter(r =>
+		r.classification === 'Qualified' && (r.lead_email || '').trim()
+	).slice(0, 3).forEach(add);
+
+	// 3 sessions with meeting mentioned (positive outcome signal)
+	records.filter(r => {
+		const t = (r.transcript || '').toLowerCase();
+		return MEETING_PATTERNS.some(p => t.includes(p));
+	}).slice(0, 3).forEach(add);
+
+	// 4 "no outcome" sessions (longest)
+	byLength.filter(r => r.classification === 'No outcome').slice(0, 4).forEach(add);
 
 	// 3 with negative sentiment
 	records.filter(r => {

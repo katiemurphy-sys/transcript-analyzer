@@ -1,45 +1,8 @@
 /**
  * Computes quantitative stats from an array of conversation transcript records.
- * Replicates the Python analysis performed on the Alteryx Annie chatbot data.
  */
 
-const TOPIC_KEYWORDS = {
-	'Demo/walkthrough': ['demo', 'walkthrough', 'walk through'],
-	'Automation': ['automat'],
-	'Designer Cloud': ['cloud'],
-	'Workflow': ['workflow'],
-	'Support/troubleshoot': ['support', 'troubleshoot', 'issue', 'error', 'not working', 'not receiv'],
-	'Finance/accounting': ['financ', 'account', 'reconcil'],
-	'AI features': [' ai ', 'ai-', 'ai feature', 'artificial'],
-	'Pricing': ['pric'],
-	'License/licensing': ['licen'],
-	'Trial/download': ['trial', 'download', 'free'],
-	'Integration': ['integrat'],
-	'Book meeting': ['book a meeting', 'book meeting', 'schedule a meeting'],
-	'Designer Desktop': ['desktop'],
-	'Data prep': ['data prep', 'data cleansing', 'data cleaning'],
-	'Student/SparkED': ['student', 'sparked', 'learner', 'academic'],
-	'Databricks': ['databricks'],
-	'Healthcare': ['health', 'patient', 'hospital', 'clinical'],
-};
-
-const COMPETITOR_KEYWORDS = [
-	'excel', 'snowflake', 'databricks', 'sap', 'tableau', 'power bi',
-	'python', 'knime', 'dataiku', 'qlik', 'dbt', 'informatica',
-	'looker', 'talend', 'fivetran', 'matillion',
-];
-
-const PAIN_KEYWORDS = [
-	'manual', 'time-consuming', 'frustrated', 'difficult', 'challenge',
-	'pain', 'struggle', 'expensive', 'complex', 'slow', 'messy',
-];
-
-const CONTINUE_WORDS = new Set([
-	'yes', 'yeah', 'yep', 'yea', 'continue', 'next', 'go ahead', 'sure',
-	'ok', 'okay', 'lets go', "let's go", 'show me', 'go on', 'keep going',
-	"let's see", 'please', 'yes please', 'absolutely', 'y', 'ya', 'ye',
-	'yup', 'yas', 'yes yes', 'yeah yeah', 'yes yes yes',
-]);
+import { MEETING_PATTERNS, COMPETITOR_KEYWORDS, PAIN_KEYWORDS, CONTINUE_WORDS } from './constants.js';
 
 /**
  * @param {Array<Object>} records
@@ -65,11 +28,9 @@ export function computeStats(records) {
 	const classificationCounts = {};
 	const dayCounts = {};
 	const companyCounts = {};
-	const topicCounts = {};
 	const competitorCounts = {};
 	const painCounts = {};
 	const msgCountDist = {};
-	const qualifiedTopicCounts = {};
 
 	// Demo accumulators
 	let totalDemoSteps = 0;
@@ -81,10 +42,6 @@ export function computeStats(records) {
 	let nonEnglishSessions = 0;
 	let internalSessions = 0;
 
-	// Initialize topic counts
-	for (const topic of Object.keys(TOPIC_KEYWORDS)) {
-		topicCounts[topic] = 0;
-	}
 	for (const comp of COMPETITOR_KEYWORDS) {
 		competitorCounts[comp] = 0;
 	}
@@ -96,7 +53,6 @@ export function computeStats(records) {
 		const transcript = (record.transcript || '').toLowerCase();
 		const summary = (record.conversation_summary || '').toLowerCase();
 		const classification = (record.classification || '').trim();
-		const searchText = summary + ' ' + transcript;
 
 		// Classification
 		classificationCounts[classification || '(none)'] = (classificationCounts[classification || '(none)'] || 0) + 1;
@@ -128,16 +84,6 @@ export function computeStats(records) {
 			companyCounts[company] = (companyCounts[company] || 0) + 1;
 		}
 
-		// Topics (from summary + transcript)
-		for (const [topic, keywords] of Object.entries(TOPIC_KEYWORDS)) {
-			for (const kw of keywords) {
-				if (searchText.includes(kw)) {
-					topicCounts[topic]++;
-					break;
-				}
-			}
-		}
-
 		// Competitors (from transcript only)
 		for (const comp of COMPETITOR_KEYWORDS) {
 			if (transcript.includes(comp)) {
@@ -152,8 +98,8 @@ export function computeStats(records) {
 			}
 		}
 
-		// Meetings
-		if (transcript.includes('book a meeting') || transcript.includes('book meeting')) {
+		// Meetings (expanded detection)
+		if (MEETING_PATTERNS.some(p => transcript.includes(p))) {
 			meetingMentioned++;
 		}
 
@@ -169,12 +115,9 @@ export function computeStats(records) {
 			const demoSteps = (transcript.match(/demo_segment_\d+/g) || []).length;
 			totalDemoSteps += demoSteps;
 
-			// Count continue prompts in this demo session
-			const parts = transcript.split(/(?:user:|ai:)/i);
-			let isUser = false;
+			const segments = transcript.split(/(user:|ai:)/i);
 			let sessionContinue = 0;
 			let sessionUserMsgs = 0;
-			const segments = transcript.split(/(user:|ai:)/i);
 			for (let i = 0; i < segments.length; i++) {
 				if (segments[i].toLowerCase() === 'user:' && i + 1 < segments.length) {
 					const msg = segments[i + 1].replace(/\[.*?\]/g, '').replace(/[^\w\s]/g, '').trim().toLowerCase();
@@ -187,29 +130,6 @@ export function computeStats(records) {
 			}
 			totalContinuePrompts += sessionContinue;
 			totalDemoUserMsgs += sessionUserMsgs;
-		}
-
-		// Qualified lead topics
-		if (classification === 'Qualified') {
-			const qualTopics = {
-				'Demo': ['demo'],
-				'Automation': ['automat', 'schedule', 'recurring'],
-				'Meeting booked': ['meeting'],
-				'Workflow': ['workflow'],
-				'Cloud': ['cloud'],
-				'Pricing': ['pric'],
-				'Integration': ['integrat'],
-				'Trial': ['trial'],
-				'Email provided': ['email'],
-			};
-			for (const [qt, kws] of Object.entries(qualTopics)) {
-				for (const kw of kws) {
-					if (summary.includes(kw)) {
-						qualifiedTopicCounts[qt] = (qualifiedTopicCounts[qt] || 0) + 1;
-						break;
-					}
-				}
-			}
 		}
 
 		// Non-English
@@ -260,7 +180,6 @@ export function computeStats(records) {
 			bounceNoUserMessage: bounceNoUser,
 			bounceRate: total > 0 ? (bounceNoUser / total * 100).toFixed(1) : '0',
 		},
-		topics: sortedEntries(topicCounts),
 		competitors: sortedEntries(competitorCounts).filter(c => c.count > 0),
 		classifications: sortedEntries(classificationCounts),
 		dailyVolume: sortedDateEntries(dayCounts),
@@ -272,7 +191,6 @@ export function computeStats(records) {
 			earliest: dates[0] || null,
 			latest: dates[dates.length - 1] || null,
 		},
-		qualifiedTopics: sortedEntries(qualifiedTopicCounts),
 		demoStats: {
 			sessionsWithDemo: demoSessionCount,
 			avgDemoSteps: demoSessionCount > 0 ? (totalDemoSteps / demoSessionCount).toFixed(1) : '0',
